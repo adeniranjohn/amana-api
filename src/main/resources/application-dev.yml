@@ -1,0 +1,7 @@
+# Local development: the local PostgreSQL from .env, plus 6 sample workers when the worker table is empty
+# (see DevDataSeeder). Swagger UI is on. Flyway migrates the schema at startup.
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/amana}
+    username: ${DATABASE_USERNAME:postgres}
+    password: ${DATABASE_PASSWORD:}

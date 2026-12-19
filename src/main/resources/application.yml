@@ -1,0 +1,70 @@
+spring:
+  application:
+    name: amana-api
+  profiles:
+    default: dev
+  config:
+    # KEY=value files with local settings and secrets. Real environment variables still win.
+    # ../.env holds the Google keys shared with the frontend; .env holds the API's own.
+    import:
+      - optional:file:../.env[.properties]
+      - optional:file:.env[.properties]
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: always
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+amana:
+  jwt:
+    # Override with AMANA_JWT_SECRET in every real environment. At least 32 bytes.
+    secret: ${AMANA_JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+    ttl: 7d
+    issuer: amana-api
+  admin:
+    email: ${AMANA_ADMIN_EMAIL:admin@amana.local}
+    password: ${AMANA_ADMIN_PASSWORD:change-me-now}
+    full-name: Amana Admin
+  pricing:
+    find-fee-percent: 10
+    find-and-check-fee-percent: 25
+    guarantee-days: 30
+    employer-pension-percent: 10
+    employee-pension-percent: 8
+    health-cover-monthly: 5000
+    service-fee-percent: 15
+    working-days-per-month: 22
+  google:
+    # Web client ID from Google Cloud Console (APIs & Services > Credentials), the same one the frontend uses.
+    client-id: ${GOOGLE_CLIENT_ID:}
+  mail:
+    # SMTP server for outgoing email. Leave MAIL_HOST empty to log emails instead (development).
+    # Gmail: smtp.gmail.com, port 587, your address, and an app password (Google Account > Security > App passwords).
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    starttls: ${MAIL_STARTTLS:true}
+    from: ${MAIL_FROM:Amana <no-reply@amana.local>}
+    # The frontend's address, for links in emails.
+    app-url: ${AMANA_APP_URL:http://localhost:5173}
+  cors:
+    allowed-origins:
+      - http://localhost:5173
+      - http://localhost:4173

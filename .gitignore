@@ -1,0 +1,9 @@
+target/
+data/
+.idea/
+*.iml
+.vscode/
+.env
+.amana-ui/*
+.amana-ui
+.env.*

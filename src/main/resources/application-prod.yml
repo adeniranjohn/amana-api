@@ -1,0 +1,21 @@
+# Production: PostgreSQL. Every secret comes from the environment; none has a default here.
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+
+amana:
+  jwt:
+    secret: ${AMANA_JWT_SECRET}
+  admin:
+    email: ${AMANA_ADMIN_EMAIL:}
+    password: ${AMANA_ADMIN_PASSWORD:}
+  cors:
+    allowed-origins: ${AMANA_CORS_ORIGINS}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
