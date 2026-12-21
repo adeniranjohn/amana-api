@@ -2,7 +2,6 @@ package com.amana.api;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.doThrow;
@@ -21,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mail.MailSendException;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import com.amana.api.notify.Email;
 import com.amana.api.notify.Mailer;
 import com.jayway.jsonpath.JsonPath;
 
@@ -37,6 +37,10 @@ class RolesTest extends ApiTestSupport {
 
     private static Collection<String> including(String email) {
         return argThat(to -> to != null && to.contains(email));
+    }
+
+    private static Email emailWith(String text) {
+        return argThat(e -> e != null && e.text().contains(text) && e.html().contains(org.springframework.web.util.HtmlUtils.htmlEscape(text)));
     }
 
     private int workerCount(String staff) throws Exception {
@@ -57,7 +61,7 @@ class RolesTest extends ApiTestSupport {
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.message").exists());
 
-        verify(mailer).send(including(operator[0]), startsWith("Worker interest: Musa Ibrahim"), contains("Language: Hausa"));
+        verify(mailer).send(including(operator[0]), startsWith("Worker interest: Musa Ibrahim"), emailWith("Call them back in Hausa"));
         verify(mailer).send(including(MANAGER_EMAIL), startsWith("Worker interest"), any());
         org.assertj.core.api.Assertions.assertThat(workerCount(manager)).isEqualTo(before);
     }
@@ -87,7 +91,7 @@ class RolesTest extends ApiTestSupport {
 
         // Sent in the background once the request is saved.
         verify(mailer, timeout(5000)).send(including(operator[0]), eq("New request #" + requestId + ": Cook in Surulere (call)"),
-                contains("Contact by: phone call"));
+                emailWith("Call the employer"));
         verify(mailer, timeout(5000)).send(including(MANAGER_EMAIL), startsWith("New request #" + requestId), any());
 
         // Email is the default.
@@ -185,7 +189,7 @@ class RolesTest extends ApiTestSupport {
     void operatorReplacesTheTemporaryPassword() throws Exception {
         String manager = login(MANAGER_EMAIL, MANAGER_PASSWORD);
         String[] op = addOperator(manager);
-        verify(mailer).send(including(op[0]), eq("You have been added to Amana operations"), contains(op[1]));
+        verify(mailer).send(including(op[0]), eq("You have been added to Amana operations"), emailWith(op[1]));
         String operator = login(op[0], op[1]);
 
         mvc.perform(json(post("/api/auth/password"), operator,

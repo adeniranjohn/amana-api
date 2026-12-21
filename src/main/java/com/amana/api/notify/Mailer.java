@@ -5,22 +5,26 @@ import java.util.Properties;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import com.amana.api.config.AmanaProperties;
 
 /**
- * Sends plain-text email over SMTP (amana.mail.*). Without a host, each email is written to the log
+ * Sends Amana emails over SMTP (amana.mail.*): HTML with the logo inline, plus a plain-text copy. Without a host, each email is written to the log
  * instead, so development works with no mail server.
  */
 @Service
 public class Mailer {
 
     private static final Logger log = LoggerFactory.getLogger(Mailer.class);
+
+    /** The horizontal logo at 4x (512 by 128), shown at 128 by 32. */
+    private static final ClassPathResource LOGO = new ClassPathResource("email/logo.png");
 
     private final AmanaProperties.Mail settings;
     private final JavaMailSenderImpl sender;
@@ -42,21 +46,24 @@ public class Mailer {
      *
      * @throws MailException if the mail server refuses it or cannot be reached
      */
-    public void send(Collection<String> to, String subject, String body) {
+    public void send(Collection<String> to, String subject, Email email) {
         if (to.isEmpty()) {
             log.warn("Email '{}' has no recipients", subject);
             return;
         }
         if (sender == null) {
-            log.info("Email (not sent, MAIL_HOST is empty)\nTo: {}\nSubject: {}\n\n{}", String.join(", ", to), subject, body);
+            log.info("Email (not sent, MAIL_HOST is empty)\nTo: {}\nSubject: {}\n\n{}", String.join(", ", to), subject,
+                    email.text());
             return;
         }
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(settings.from());
-        message.setTo(to.toArray(String[]::new));
-        message.setSubject(subject);
-        message.setText(body);
-        sender.send(message);
+        sender.send(mime -> {
+            MimeMessageHelper m = new MimeMessageHelper(mime, MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED, "UTF-8");
+            m.setFrom(settings.from());
+            m.setTo(to.toArray(String[]::new));
+            m.setSubject(subject);
+            m.setText(email.text(), email.html());
+            m.addInline(Email.LOGO_CID, LOGO, "image/png");
+        });
     }
 
     /** A link into the frontend, e.g. {@code link("/admin/requests")}. */

@@ -15,6 +15,7 @@ import org.springframework.util.StringUtils;
 import com.amana.api.common.Errors.BusinessRuleException;
 import com.amana.api.common.Errors.ConflictException;
 import com.amana.api.common.Errors.NotFoundException;
+import com.amana.api.notify.Email;
 import com.amana.api.notify.Mailer;
 import com.amana.api.security.CurrentUser;
 import com.amana.api.staff.StaffDtos.OperatorCreate;
@@ -74,19 +75,20 @@ public class StaffService {
         String manager = users.findById(currentUser.id()).map(User::getFullName).orElse("A platform manager");
         boolean sent = false;
         try {
-            mailer.send(List.of(email), "You have been added to Amana operations", """
-                    Hello %s,
-
-                    %s has added you to Amana as an operator. You will follow up employers' requests, \
-                    register and check workers, arrange trial days and hires, and approve reviews.
-
-                    Sign in at %s
-                    Email: %s
-                    Temporary password: %s
-
-                    Please change the password after you sign in (Account > Password). \
-                    If this address is a Google account, you can also use "Sign in with Google".
-                    """.formatted(op.getFullName(), manager, mailer.link("/signin"), email, password));
+            mailer.send(List.of(email), "You have been added to Amana operations", Email
+                    .titled("Welcome to Amana operations")
+                    .preview(manager + " added you as an operator. Your temporary password is inside.")
+                    .paragraph("Hello " + op.getFullName() + ",")
+                    .paragraph(manager + " has added you to Amana as an operator. You will follow up employers' "
+                            + "requests, register and check workers, arrange trial days and hires, and approve reviews.")
+                    .fact("Sign in with", email)
+                    .secret("Temporary password", password)
+                    .callout("Change this password after you sign in",
+                            "Go to Account, then Password. If this address is a Google account, you can use "
+                                    + "\"Sign in with Google\" instead.")
+                    .button("Sign in to Amana", mailer.link("/signin"))
+                    .footer("You get this email because a platform manager added you to Amana. If you did not "
+                            + "expect it, you can ignore it."));
             sent = mailer.sends();
         } catch (MailException ex) {
             log.error("Could not email the new operator {}", email, ex);

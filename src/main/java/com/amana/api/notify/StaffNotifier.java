@@ -39,6 +39,14 @@ public class StaffNotifier {
         this.requests = requests;
     }
 
+    private static final String STAFF_FOOTER =
+            "You get this email because you are on the Amana operations team. Every operator and platform manager gets it.";
+
+    /** A tel: link for a phone number as people type it, e.g. "0803 000 0123". */
+    static String tel(String phone) {
+        return StringUtils.hasText(phone) ? "tel:" + phone.replaceAll("[^0-9+]", "") : null;
+    }
+
     public List<String> staffEmails() {
         return users.findByRoleInAndActiveTrue(EnumSet.of(Role.OPERATOR, Role.MANAGER)).stream()
                 .map(User::getEmail).toList();
@@ -58,28 +66,35 @@ public class StaffNotifier {
         }
         User e = r.getEmployer();
         boolean byPhone = r.getContactPreference() == ContactPreference.PHONE;
-        StringBuilder body = new StringBuilder()
-                .append("A new request needs a follow-up.\n\n")
-                .append("Contact by: ").append(byPhone ? "phone call" : "email").append('\n')
-                .append("Employer: ").append(e.getFullName());
-        if (StringUtils.hasText(e.getBusinessName())) body.append(" (").append(e.getBusinessName()).append(')');
-        body.append("\nEmail: ").append(e.getEmail())
-                .append("\nPhone: ").append(e.getPhone() == null ? "not given" : e.getPhone())
-                .append("\n\nJob: ").append(r.getJobType().label())
-                .append("\nArea: ").append(r.getArea())
-                .append("\nDays: ").append(r.getSchedule())
-                .append("\nPlan: ").append(r.getPlan().title());
-        if (StringUtils.hasText(r.getDetails())) body.append("\nDetails: ").append(r.getDetails());
-        if (StringUtils.hasText(r.getVoiceNoteUrl())) body.append("\nVoice note: ").append(r.getVoiceNoteUrl());
-        body.append("\n\n").append(byPhone
-                        ? "Call the employer, then record the follow-up on the request:\n"
-                        : "Reply to the employer by email, then record the follow-up on the request:\n")
-                .append(mailer.link("/admin/requests"));
+        String job = r.getJobType().label();
+        Email email = Email.titled(job + " in " + r.getArea())
+                .preview(e.getFullName() + " wants a " + job.toLowerCase() + " in " + r.getArea() + ". "
+                        + (byPhone ? "They asked for a phone call." : "They asked for an email."))
+                .paragraph("Request #" + r.getId() + " from " + e.getFullName() + " needs a follow-up.")
+                .callout(byPhone ? "Call the employer" : "Email the employer",
+                        (byPhone
+                                ? "They asked for a phone call."
+                                : "They asked for an email. Reply to them at " + e.getEmail() + ".")
+                                + " Afterwards, record the follow-up on the request so nobody contacts them twice.")
+                .section("Employer")
+                .fact("Name", e.getFullName())
+                .fact("Business", e.getBusinessName())
+                .fact("Email", e.getEmail(), "mailto:" + e.getEmail())
+                .fact("Phone", e.getPhone() == null ? "Not given" : e.getPhone(), tel(e.getPhone()))
+                .section("The job")
+                .fact("Job", job)
+                .fact("Area", r.getArea())
+                .fact("Days", r.getSchedule())
+                .fact("Plan", r.getPlan().title())
+                .fact("Voice note", StringUtils.hasText(r.getVoiceNoteUrl()) ? "Listen" : null, r.getVoiceNoteUrl())
+                .quote("Employer's notes", r.getDetails())
+                .button("Open request #" + r.getId(), mailer.link("/admin/requests/" + r.getId()))
+                .footer(STAFF_FOOTER);
 
-        String subject = "New request #" + r.getId() + ": " + r.getJobType().label() + " in " + r.getArea()
+        String subject = "New request #" + r.getId() + ": " + job + " in " + r.getArea()
                 + (byPhone ? " (call)" : " (email)");
         try {
-            mailer.send(staffEmails(), subject, body.toString());
+            mailer.send(staffEmails(), subject, email);
         } catch (MailException ex) {
             log.error("Could not email staff about request {}. It is still in operations.", r.getId(), ex);
         }
@@ -94,24 +109,33 @@ public class StaffNotifier {
         if (to.isEmpty()) {
             throw new ServiceUnavailableException("We cannot take new workers right now. Please try again later.");
         }
-        StringBuilder body = new StringBuilder()
-                .append("Someone wants to work with Amana. Nothing has been saved yet.\n\n")
-                .append("Name: ").append(req.fullName().trim())
-                .append("\nPhone: ").append(phone)
-                .append("\nJob: ").append(req.jobType().label())
-                .append("\nArea: ").append(req.area().trim());
-        if (StringUtils.hasText(req.email())) body.append("\nEmail: ").append(req.email().trim());
-        if (req.preferredLanguage() != null) body.append("\nLanguage: ").append(req.preferredLanguage().label());
-        if (req.yearsExperience() != null) body.append("\nYears of experience: ").append(req.yearsExperience());
-        if (StringUtils.hasText(req.message())) body.append("\nMessage: ").append(req.message().trim());
-        if (StringUtils.hasText(req.voiceNoteUrl())) body.append("\nVoice note: ").append(req.voiceNoteUrl());
-        body.append("\n\nContact them in their language. When they are ready for checks, register them in operations:\n")
-                .append(mailer.link("/admin/workers/new"));
+        String name = req.fullName().trim();
+        String job = req.jobType().label();
+        String language = req.preferredLanguage() == null ? null : req.preferredLanguage().label();
+        String workerEmail = StringUtils.hasText(req.email()) ? req.email().trim() : null;
+        Integer years = req.yearsExperience();
+        Email email = Email.titled(name + " wants to work as a " + job.toLowerCase())
+                .preview(name + " in " + req.area().trim() + " sent their details. Call them back"
+                        + (language == null ? "." : " in " + language + "."))
+                .paragraph("They sent their details from the Amana website. Nothing has been saved, so this email is "
+                        + "the only record until someone registers them.")
+                .callout(language == null ? "Call them back" : "Call them back in " + language,
+                        "Talk about the checks and training. When they are ready for checks, register them in operations.")
+                .fact("Name", name)
+                .fact("Phone", phone, tel(phone))
+                .fact("Email", workerEmail, workerEmail == null ? null : "mailto:" + workerEmail)
+                .fact("Job", job)
+                .fact("Area", req.area().trim())
+                .fact("Language", language)
+                .fact("Experience", years == null ? null : years == 1 ? "1 year" : years + " years")
+                .fact("Voice note", StringUtils.hasText(req.voiceNoteUrl()) ? "Listen" : null, req.voiceNoteUrl())
+                .quote("Their message", req.message())
+                .button("Register " + name, mailer.link("/admin/workers/new"))
+                .footer(STAFF_FOOTER);
 
-        String subject = "Worker interest: " + req.fullName().trim() + ", " + req.jobType().label() + " in "
-                + req.area().trim();
+        String subject = "Worker interest: " + name + ", " + job + " in " + req.area().trim();
         try {
-            mailer.send(to, subject, body.toString());
+            mailer.send(to, subject, email);
         } catch (MailException ex) {
             log.error("Could not email staff about worker interest from {}", phone, ex);
             throw new ServiceUnavailableException(
