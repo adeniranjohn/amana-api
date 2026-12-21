@@ -1,9 +1,11 @@
 # Production: PostgreSQL. Every secret comes from the environment; none has a default here.
 spring:
+  # On Heroku, DATABASE_URL is postgres://user:pass@host/db, which JDBC cannot use. Heroku's Java
+  # buildpack also sets JDBC_DATABASE_URL, _USERNAME and _PASSWORD, and those win when present.
   datasource:
-    url: ${DATABASE_URL}
-    username: ${DATABASE_USERNAME}
-    password: ${DATABASE_PASSWORD}
+    url: ${JDBC_DATABASE_URL:${DATABASE_URL}}
+    username: ${JDBC_DATABASE_USERNAME:${DATABASE_USERNAME:}}
+    password: ${JDBC_DATABASE_PASSWORD:${DATABASE_PASSWORD:}}
 
 amana:
   jwt:
