@@ -1,7 +1,13 @@
-# Production: PostgreSQL. Every secret comes from the environment; none has a default here.
+# Production (Heroku). Everything comes from environment variables (Heroku: Settings > Config Vars).
+#
+#   DATABASE_URL          set by the Heroku Postgres add-on. postgres://user:pass@host/db and
+#                         jdbc:postgresql://... both work (see DatabaseUrlEnvironment); JDBC_DATABASE_URL wins if set.
+#   AMANA_JWT_SECRET      required, 32+ characters. No default: the app refuses to start without it.
+#   AMANA_ADMIN_EMAIL, AMANA_ADMIN_PASSWORD   the first platform manager, created once.
+#   AMANA_CORS_ORIGINS    defaults to the Firebase site.
+#   AMANA_APP_URL         the site's address for links in emails; defaults to the Firebase site.
+#   GOOGLE_CLIENT_ID, MAIL_*  as in application.yml.
 spring:
-  # On Heroku, DATABASE_URL is postgres://user:pass@host/db, which JDBC cannot use. Heroku's Java
-  # buildpack also sets JDBC_DATABASE_URL, _USERNAME and _PASSWORD, and those win when present.
   datasource:
     url: ${JDBC_DATABASE_URL:${DATABASE_URL}}
     username: ${JDBC_DATABASE_USERNAME:${DATABASE_USERNAME:}}
@@ -14,7 +20,9 @@ amana:
     email: ${AMANA_ADMIN_EMAIL:}
     password: ${AMANA_ADMIN_PASSWORD:}
   cors:
-    allowed-origins: ${AMANA_CORS_ORIGINS}
+    allowed-origins: ${AMANA_CORS_ORIGINS:https://amana-ui.web.app,https://amana-ui.firebaseapp.com}
+  mail:
+    app-url: ${AMANA_APP_URL:https://amana-ui.web.app}
 
 springdoc:
   api-docs:

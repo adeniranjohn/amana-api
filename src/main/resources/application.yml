@@ -66,5 +66,4 @@ amana:
     app-url: ${AMANA_APP_URL:http://localhost:5173}
   cors:
     allowed-origins:
-      - http://localhost:5173
-      - http://localhost:4173
+      - https://amana-ui.web.app
